@@ -15,9 +15,13 @@
     productEditor: {
       kind: 'products', idLabel: '商品番号',
       fields: [
-        {id: 'name', label: '商品名', required: true},
+        {id: 'name', label: 'ホームの商品名', required: true},
+        {id: 'title', label: '一覧の題名（1行ずつ入力）', type: 'textarea'},
         {id: 'category', label: 'カテゴリー', options: game.productCategories},
-        {id: 'date', label: '発売日', type: 'date'}, {id: 'price', label: '価格（円）', type: 'number'},
+        {id: 'date', label: '発売日', type: 'date'}, {id: 'releaseText', label: '発売日の表示文'},
+        {id: 'price', label: '価格（円）', type: 'number'},
+        {id: 'priceText', label: '希望小売価格（パック・ボックスなどを1行ずつ入力）', type: 'textarea'},
+        {id: 'link', label: '商品ページのURL・パス'},
         {id: 'description', label: '商品説明', type: 'textarea'}, imageField
       ]
     },
@@ -26,7 +30,12 @@
       fields: [
         {id: 'name', label: '用語名', required: true},
         {id: 'description', label: '説明', type: 'textarea', required: true},
-        {id: 'action', label: '能力処理名'}
+        {id: 'action', label: '能力処理名'},
+        {id: 'cardId', label: '対象カード番号（共通用語なら空欄）'},
+        {id: 'phrase', label: '効果テキストの一致語句'},
+        {id: 'source', label: '処理元のゾーン', choices: game.boardZones.map(zone => [zone.id, zone.label])},
+        {id: 'destination', label: '移動先のゾーン', choices: game.boardZones.map(zone => [zone.id, zone.label])},
+        {id: 'count', label: '上から移動する枚数', type: 'number'}
       ]
     }
   };
@@ -34,19 +43,23 @@
   TcgViews.admin = main => {
     const tools = [
       ['cardEditor', 'カード情報・画像・関連カードを登録・編集します。'],
-      ['productEditor', '商品情報と発売日を登録し、商品一覧に反映します。'],
+      ['productEditor', '新商品・表紙画像・発売日・価格を登録し、公開用JSONを書き出します。'],
       ['recipeEditor', '再現デッキのカード構成や画像を登録します。'],
       ['missionEditor', '使用デッキと開始時の盤面を設定します。'],
-      ['termEditor', 'ルール紹介に載せる用語と説明を登録します。']
+      ['termEditor', '共通用語・カード別の説明と、練習対戦で使う処理を登録します。']
     ];
+    const presets = Object.entries(TcgData.deckPurposes).map(([purpose, label]) =>
+      el('a', {href: TcgUI.url('deckEditor', {purpose}), class: 'panel admin-tool'},
+        el('strong', {}, `${label}登録`), el('span', {}, 'カード構成を登録し、保存デッキのJSONに書き出します。')));
     main.replaceChildren(el('div', {class: 'tiles'}, ...tools.map(([page, description]) =>
       el('a', {href: TcgUI.url(page), class: 'panel admin-tool'},
-        el('strong', {}, TcgUI.titles[page]), el('span', {}, description)))));
+        el('strong', {}, TcgUI.titles[page]), el('span', {}, description))), ...presets));
   };
 
   async function register(main, {kind, idLabel, fields}) {
     let rows = await TcgData.load(kind);
     const products = kind === 'cards' ? await TcgData.load('products') : [];
+    const cardForm = kind === 'cards';
     const existing = select([], '新規登録');
     const id = el('input', {required: true});
     const notice = status();
@@ -55,7 +68,8 @@
     const form = el('form', {class: 'form panel'});
     const inputFields = fields.map((def, index) => {
       const attributes = {required: def.required ? '' : null};
-      const control = def.type === 'textarea' ? el('textarea', {...attributes, rows: 4}) :
+      const control = def.choices ? select(def.choices, '指定なし') :
+        def.type === 'textarea' ? el('textarea', {...attributes, rows: 4}) :
         el('input', {...attributes, type: def.type || 'text',
           accept: def.type === 'file' ? 'image/*' : null,
           min: def.type === 'number' ? '0' : null});
@@ -72,6 +86,86 @@
     });
     let editing = null;
     const imageInput = inputFields.find(({def}) => def.type === 'file')?.control;
+    const productForm = kind === 'products';
+    const controlFor = key => inputFields.find(({def}) => def.id === key).control;
+    const imageUrl = el('input', {placeholder: 'https://…'});
+    const pricePreset = select([], '登録済みの価格を選択');
+    const relatedPicker = button('カード画像からおすすめを選ぶ', () => {
+      const related = controlFor('related');
+      const selected = new Set(related.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean));
+      const search = el('input', {type: 'search', placeholder: 'カード名・カード番号'});
+      const results = el('div', {class: 'card-grid'});
+      const limit = status();
+      function render() {
+        const candidates = rows.filter(row => row.id !== id.value.trim() &&
+          TcgUI.matches(search.value.trim(), row.id, row.name, row.furigana));
+        results.replaceChildren(...candidates.slice(0, 36).map(row => {
+          const checked = el('input', {type: 'checkbox'});
+          checked.checked = selected.has(row.id);
+          checked.addEventListener('change', () => checked.checked ? selected.add(row.id) : selected.delete(row.id));
+          return el('label', {class: 'card-tile'}, image(row.image), row.name, el('small', {}, row.id), checked);
+        }));
+        limit.textContent = candidates.length > 36 ? '検索語を追加すると候補を絞れます。' : '';
+      }
+      search.addEventListener('input', render);
+      render();
+      TcgUI.dialog('おすすめカードを選択', field('カード検索', search), limit, results, button('選択を反映', () => {
+        related.value = [...selected].join('\n');
+        search.closest('dialog').close();
+      }));
+    });
+    const copySameName = button('同名カードから入力をコピー', () => {
+      const name = controlFor('name').value.trim();
+      const matches = rows.filter(row => row.name === name && row.id !== id.value.trim());
+      if (!matches.length) {
+        notice.textContent = '同じ名前の登録済みカードはありません。';
+        return;
+      }
+      const choices = select(matches.map(row => [row.id, `${row.name}（${row.id}）`]));
+      TcgUI.dialog('コピー元を選択', field('同名カード', choices), button('入力に反映', () => {
+        const source = matches.find(row => row.id === choices.value);
+        for (const {def, control} of inputFields) {
+          if (def.type === 'file' || ['name', 'product', 'rarity'].includes(def.id)) continue;
+          const value = def.extra ? source.fields?.[def.id] : source[def.id];
+          control.value = Array.isArray(value) ? value.join('\n') : value ?? '';
+        }
+        choices.closest('dialog').close();
+      }));
+    });
+    if (cardForm) {
+      controlFor('name').addEventListener('change', () => {
+        const name = controlFor('name').value.trim();
+        if (!controlFor('furigana').value && /^[ァ-ヶー・\s]+$/.test(name)) {
+          controlFor('furigana').value = name.replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 0x60));
+        }
+      });
+    }
+    function populatePrices() {
+      const category = controlFor('category').value.trim();
+      const prices = new Set(rows.filter(row => !category || row.category === category)
+        .map(row => row.priceText || (row.price ? `${Number(row.price).toLocaleString('ja-JP')}円` : ''))
+        .filter(Boolean));
+      pricePreset.replaceChildren(new Option('登録済みの価格を選択', ''),
+        ...[...prices].map(price => new Option(price.replaceAll('\n', ' ／ '), price)));
+    }
+    if (productForm) {
+      controlFor('date').addEventListener('change', event => {
+        const date = event.target.value;
+        const weekday = '日月火水木金土'[new Date(date).getUTCDay()];
+        controlFor('releaseText').value = date ? `${date.replaceAll('-', '/')}(${weekday}) 発売` : '';
+      });
+      controlFor('category').addEventListener('change', populatePrices);
+      pricePreset.addEventListener('change', () => {
+        if (pricePreset.value) controlFor('priceText').value = pricePreset.value;
+      });
+      imageUrl.addEventListener('change', () => {
+        if (imageUrl.value.trim()) {
+          imageInput.value = '';
+          removeImage.checked = false;
+        }
+        showImage(imageUrl.value.trim() || editing?.image);
+      });
+    }
     let previewUrl;
     function showImage(source) {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -91,10 +185,12 @@
       id.value = row?.id || '';
       id.readOnly = Boolean(row);
       removeImage.checked = false;
+      imageUrl.value = '';
       for (const {def, control} of inputFields) {
         const value = def.extra ? row?.fields?.[def.id] : row?.[def.id];
         control.value = def.type === 'file' ? '' : Array.isArray(value) ? value.join('\n') : value ?? '';
       }
+      if (productForm) populatePrices();
       showImage(row?.image);
     }
     function populate() {
@@ -104,15 +200,22 @@
     existing.addEventListener('change', () => loadRow(rows.find(row => row.id === existing.value)));
     imageInput?.addEventListener('change', () => {
       removeImage.checked = false;
+      imageUrl.value = '';
       showImage(editing?.image);
     });
     removeImage.addEventListener('change', () => {
-      if (removeImage.checked) imageInput.value = '';
+      if (removeImage.checked) {
+        imageInput.value = '';
+        imageUrl.value = '';
+      }
       showImage(editing?.image);
     });
     const submit = el('button', {type: 'submit'}, '保存する');
     form.append(el('div', {class: 'form-grid'},
       field(idLabel, id), ...inputFields.map(({node}) => node)),
+      cardForm ? el('div', {class: 'toolbar'}, relatedPicker, copySameName) : null,
+      productForm ? field('登録済みの価格から入力', pricePreset) : null,
+      productForm ? field('表紙画像のURL・パス', imageUrl) : null,
       imageInput ? preview : null, imageInput ? field('保存済み画像を削除', removeImage) : null,
       el('div', {class: 'toolbar'}, submit, button('新規登録に切り替える', () => loadRow(null))));
     form.addEventListener('submit', async event => {
@@ -131,10 +234,25 @@
           if (def.extra) record.fields = {...record.fields, [def.id]: value};
           else if (def.id === 'related') record.related = [...new Set(value.split(/\r?\n/).map(line => line.trim())
             .filter(code => code && code !== record.id))];
+          else if (def.id === 'count') {
+            if (value) record.count = Number(value);
+            else delete record.count;
+          }
           else record[def.id] = value;
         }
         if (removeImage.checked) delete record.image;
         if (imageInput?.files[0]) record.image = await CardCatalog.readCardImage(imageInput.files[0]);
+        if (productForm && imageUrl.value.trim()) {
+          record.image = imageUrl.value.trim();
+          if (!image(record.image)) throw Error('表紙画像のURLを確認してください。');
+        }
+        if (productForm && record.link && !TcgUI.webURL(record.link)) throw Error('商品ページのURLを確認してください。');
+        if (kind === 'terms' && (record.source || record.destination || record.count !== undefined)) {
+          if (!record.source || !record.destination || record.source === record.destination ||
+              !record.count || (!record.cardId && !record.phrase)) {
+            throw Error('カード番号か一致語句を入力し、異なる2つのゾーンと枚数を指定してください。');
+          }
+        }
         const saved = await TcgData.save(kind, record, {create: !editing});
         rows = [...rows.filter(row => row.id !== saved.id), saved];
         populate();
@@ -150,7 +268,10 @@
     });
     populate();
     loadRow(rows.find(row => row.id === TcgUI.query.get('id')));
-    main.replaceChildren(field('既存データを開く', existing), form, notice, transfer(kind, notice, async () => {
+    const publication = productForm
+      ? [el('p', {}, '公開するには、保存後に商品JSONを書き出し、商品フォルダ内の同名ファイルに上書きします。')] : [];
+    main.replaceChildren(...publication,
+      field('既存データを開く', existing), form, notice, transfer(kind, notice, async () => {
       rows = await TcgData.load(kind);
       const current = editing?.id;
       populate();

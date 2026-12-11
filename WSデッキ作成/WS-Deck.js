@@ -3,12 +3,24 @@
     cardTile, dialog, byName} = TcgUI;
   const size = rows => rows.reduce((count, row) => count + row.count, 0);
   const zoneName = id => game.deckZones.find(zone => zone.id === id)?.label || id;
+  const purposes = TcgData.deckPurposes;
+  const videoSource = source => /^data:video\/(?:mp4|webm|ogg);base64,[a-z0-9+/=]+$/i.test(source)
+    ? source : TcgUI.webURL(source);
+  const readVideo = file => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 
   function showDeck(deck, catalog, kind) {
     const groups = Map.groupBy(deck.cards, row => row.zone);
     dialog(deck.name,
       deck.character ? el('p', {}, deck.character) : null,
       image(deck.image, deck.name),
+      ...(deck.photos || []).map(source => image(source, deck.name)),
+      ...(deck.videos || []).map(videoSource).filter(Boolean).map(src =>
+        el('video', {src, controls: '', preload: 'none', style: 'max-width:100%;max-height:18rem'})),
       ...Array.from(groups, ([id, rows]) => el('section', {},
         el('h3', {}, `${zoneName(id)}（${size(rows)}枚）`),
         el('ul', {class: 'deck-preview'}, ...rows.map(row => {
@@ -17,6 +29,7 @@
             el('span', {}, card?.name || row.cardId), el('strong', {}, `× ${row.count}`));
         })))),
       !deck.cards.length ? el('p', {}, 'デッキにカードは入っていません。') : null,
+      deck.purpose ? link('deckEditor', 'この構成で作成', {preset: deck.id}, 'action') :
       kind === 'decks' ? link('deckEditor', '編集する', {id: deck.id}, 'action') :
         link('deckEditor', 'このレシピで作成', {recipe: deck.id}, 'action'));
   }
@@ -26,6 +39,7 @@
     const notice = status();
     const saved = el('div', {id: 'savedDeckList'});
     const recipes = el('div', {id: 'recipeList'});
+    const presets = Object.fromEntries(['template', 'constructed'].map(purpose => [purpose, el('div')]));
     const format = select(game.formats.map(item => [item.id, item.label]), 'すべて');
     const backup = transfer('decks', notice, render);
     let savedDecks = [];
@@ -43,7 +57,7 @@
         : el('p', {}, empty));
     }
     function renderSaved() {
-      const rows = savedDecks.filter(deck => !format.value || deck.format === format.value);
+      const rows = savedDecks.filter(deck => !deck.purpose && (!format.value || deck.format === format.value));
       showList(saved, rows, 'decks', format.value ? 'このレギュレーションの保存デッキはありません。' :
         '保存したデッキはまだありません。');
     }
@@ -51,6 +65,9 @@
       const [decks, recipeRows] = await Promise.all([TcgData.load('decks'), TcgData.load('recipes')]);
       savedDecks = decks;
       renderSaved();
+      for (const [purpose, target] of Object.entries(presets)) {
+        showList(target, decks.filter(deck => deck.purpose === purpose), 'decks', '登録済みのデッキはありません。');
+      }
       showList(recipes, recipeRows, 'recipes', '再現デッキはまだ登録されていません。');
     }
     await render();
@@ -63,6 +80,8 @@
           el('strong', {}, item.label), item.description ? el('small', {}, item.description) : null)))),
     el('section', {class: 'panel'}, el('h2', {}, '保存したデッキ'),
       backup, notice, game.formats.length ? field('レギュレーション', format) : null, saved),
+    ...Object.entries(presets).map(([purpose, target]) =>
+      el('section', {class: 'panel'}, el('h2', {}, purposes[purpose]), target)),
     el('section', {class: 'panel'}, el('h2', {}, '再現デッキ'), recipes));
   };
 
@@ -75,8 +94,12 @@
     const cards = new Map(catalog.map(card => [card.id, card]));
     const recipeMode = kind === 'recipes';
     const existing = saved.find(deck => deck.id === query.get('id'));
-    const source = recipes.find(recipe => recipe.id === query.get('recipe'));
-    if ((query.has('id') && !existing) || (query.has('recipe') && !source)) {
+    const requestedPurpose = query.get('purpose');
+    const purpose = !recipeMode && (existing?.purpose ||
+      (!existing && Object.hasOwn(purposes, requestedPurpose) && requestedPurpose));
+    const source = recipes.find(recipe => recipe.id === query.get('recipe')) ||
+      saved.find(deck => !recipeMode && ['template', 'constructed'].includes(deck.purpose) && deck.id === query.get('preset'));
+    if ((query.has('id') && !existing) || ((query.has('recipe') || query.has('preset')) && !source)) {
       throw Error('指定されたデッキが見つかりません。');
     }
     let currentId = existing?.id;
@@ -94,6 +117,14 @@
     const character = el('input', {value: existing?.character || ''});
     const art = el('input', {type: 'file', accept: 'image/*'});
     const removeImage = el('input', {type: 'checkbox'});
+    const photos = el('input', {type: 'file', accept: 'image/*', multiple: ''});
+    const videos = el('input', {type: 'file', accept: 'video/mp4,video/webm,video/ogg', multiple: ''});
+    const clearMedia = el('input', {type: 'checkbox'});
+    let savedPhotos = existing?.photos || [];
+    let savedVideos = existing?.videos || [];
+    const mediaCount = status();
+    const updateMediaCount = () => { mediaCount.textContent = `追加の写真 ${savedPhotos.length}枚／動画 ${savedVideos.length}本`; };
+    updateMediaCount();
     let savedImage = existing?.image;
     const artPreview = el('div', {class: 'image-preview'}, image(savedImage, ''));
     const zones = game.deckZones.map(zone => [zone.id, zone.label]);
@@ -172,7 +203,7 @@
 
     function setPage(id) {
       const page = recipeMode ? 'recipeEditor' : 'deckEditor';
-      history.replaceState(null, '', new URL(TcgUI.url(page, {id}), document.baseURI));
+      history.replaceState(null, '', new URL(TcgUI.url(page, purpose ? {id, purpose} : {id}), document.baseURI));
     }
 
     form.addEventListener('submit', async event => {
@@ -185,22 +216,36 @@
           cards: rows, draft: isDraft
         };
         if (!record.name) throw Error('デッキ名を入力してください。');
-        if (!isDraft) validate(record);
+        if (purpose) {
+          record.purpose = purpose;
+          if (!record.cards.length) throw Error('カードを1枚以上追加してください。');
+        }
+        if (!isDraft && purpose !== 'template') validate(record);
         if (recipeMode) {
           record.character = character.value.trim();
           if (art.files[0]) record.image = await CardCatalog.readCardImage(art.files[0]);
           else if (!removeImage.checked && savedImage) record.image = savedImage;
+          record.photos = [...(clearMedia.checked ? [] : savedPhotos),
+            ...await Promise.all([...photos.files].map(file => CardCatalog.readCardImage(file)))];
+          const newVideos = await Promise.all([...videos.files].map(readVideo));
+          if (newVideos.some(source => !videoSource(source))) throw Error('MP4・WebM・Oggの動画を選択してください。');
+          record.videos = [...(clearMedia.checked ? [] : savedVideos), ...newVideos];
         }
         const result = await TcgData.save(kind, record, {create: !currentId});
         currentId = result.id;
         art.value = '';
         removeImage.checked = false;
         savedImage = result.image;
+        savedPhotos = result.photos || [];
+        savedVideos = result.videos || [];
+        photos.value = videos.value = '';
+        clearMedia.checked = false;
+        updateMediaCount();
         const preview = image(savedImage, '');
         artPreview.replaceChildren(...(preview ? [preview] : []));
         setPage(result.id);
         notice.textContent = `「${result.name}」を${isDraft ? '下書き保存' : '保存'}しました。`;
-        if (recipeMode) await recipeLinks();
+        if (recipeMode || purpose) await editorLinks();
       } catch (error) {
         notice.textContent = errorText(error);
       } finally {
@@ -216,27 +261,33 @@
       recipeMode ? field('キャラクター名', character) : null,
       recipeMode ? field('画像', art) : null,
       recipeMode ? field('保存済み画像を削除', removeImage) : null),
-    recipeMode ? artPreview : null,
+    recipeMode ? el('div', {class: 'form-grid'}, artPreview, field('追加の写真', photos), field('動画', videos),
+      field('保存済みの追加写真・動画を削除', clearMedia), mediaCount) : null,
     el('div', {class: 'toolbar'}, field('追加先のゾーン', zone), field('カードを検索', keyword),
       button('デッキ内容・枚数を確認', () => {
         summary.scrollIntoView({block: 'start'});
         summary.querySelector('h2').focus({preventScroll: true});
       })), count,
     candidates, more, summary,
-    el('div', {class: 'toolbar'}, complete, recipeMode ? null : draft));
-    async function recipeLinks() {
-      const records = await TcgData.load('recipes');
-      recipeList.replaceChildren(new Option('新規登録', ''),
+    el('div', {class: 'toolbar'}, complete, recipeMode || purpose ? null : draft));
+    async function editorLinks() {
+      const records = (await TcgData.load(kind)).filter(row => recipeMode || row.purpose === purpose);
+      editorList.replaceChildren(new Option('新規登録', ''),
         ...records.sort(byName).map(row => new Option(row.name, row.id)));
-      recipeList.value = currentId || '';
+      editorList.value = currentId || '';
     }
-    const recipeList = select([], '新規登録');
-    recipeList.addEventListener('change', () => {
-      location.href = TcgUI.url('recipeEditor', recipeList.value ? {id: recipeList.value} : {});
+    const editorList = select([], '新規登録');
+    editorList.addEventListener('change', () => {
+      const params = purpose ? {purpose} : {};
+      if (editorList.value) params.id = editorList.value;
+      location.href = TcgUI.url(recipeMode ? 'recipeEditor' : 'deckEditor', params);
     });
-    if (recipeMode) await recipeLinks();
-    main.replaceChildren(recipeMode ? field('既存レシピを開く', recipeList) : link('decks', 'デッキ一覧に戻る'),
-      form, notice, transfer(kind, notice, recipeMode ? recipeLinks : async () => {}));
+    if (recipeMode || purpose) await editorLinks();
+    const purposeHeading = purpose
+      ? [link('admin', '登録・開発に戻る'), el('h2', {}, `${purposes[purpose]}登録`)] : [];
+    main.replaceChildren(...purposeHeading,
+      recipeMode || purpose ? field('既存データを開く', editorList) : link('decks', 'デッキ一覧に戻る'),
+      form, notice, transfer(kind, notice, recipeMode || purpose ? editorLinks : async () => {}));
     renderSummary();
     renderCandidates();
   }

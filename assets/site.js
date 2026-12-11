@@ -15,6 +15,12 @@
       page === 'home' ? el('span', {}, `${game.name} CARD DATABASE`) : link('home', 'ホームに戻る'),
       admin ? null : el('a', {href: gameSelectionURL}, 'ゲーム選択に戻る'))
   );
+  if (!document.querySelector('script[src$="/portfolio-return.js"]')) {
+    const assets = new URL('.', document.currentScript.src);
+    const style = el('link', {rel: 'stylesheet', href: new URL('portfolio-return.css', assets)});
+    const script = el('script', {src: new URL('portfolio-return.js', assets)});
+    document.head.append(style, script);
+  }
   Promise.resolve().then(() => TcgViews[page](body)).catch(error => {
     body.replaceChildren(el('p', {role: 'alert'}, errorText(error)));
     console.error(error);

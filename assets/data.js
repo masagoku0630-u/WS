@@ -12,6 +12,11 @@ const TcgData = (() => {
     cards: 'カード', products: '商品', decks: '保存デッキ',
     recipes: '再現デッキ', missions: 'ミッション', terms: '能力用語'
   };
+  const deckPurposes = {
+    template: 'デッキテンプレート',
+    constructed: '構築済みデッキ',
+    practice: '練習対戦用デッキ'
+  };
   const database = kind => `tcg.${id}.${kind}`;
   const text = value => typeof value === 'string';
   const nonempty = value => text(value) && value.trim().length > 0;
@@ -21,24 +26,28 @@ const TcgData = (() => {
   const quantity = count => Number.isSafeInteger(count) && count > 0 && count <= 999;
   const deckRow = row => nonempty(row.cardId) && nonempty(row.zone) && quantity(row.count);
   const deck = row => optionalText(row, 'format', 'character') &&
+    (row.purpose === undefined || Object.hasOwn(deckPurposes, row.purpose)) &&
+    (row.photos === undefined || Array.isArray(row.photos) && row.photos.every(nonempty)) &&
+    (row.videos === undefined || Array.isArray(row.videos) && row.videos.every(nonempty)) &&
     (row.draft === undefined || typeof row.draft === 'boolean') && entries(row.cards, deckRow) &&
     new Set(row.cards.map(card => JSON.stringify([card.zone, card.cardId]))).size === row.cards.length;
   const validators = {
     cards: row => optionalText(row, 'furigana', 'type', 'rarity', 'effect', 'product') &&
       (row.fields === undefined || object(row.fields) && Object.values(row.fields).every(text)) &&
       (row.related === undefined || Array.isArray(row.related) && row.related.every(nonempty)),
-    products: row => optionalText(row, 'category', 'date') &&
+    products: row => optionalText(row, 'category', 'date', 'title', 'releaseText', 'priceText', 'link') &&
       (!row.date || /^\d{4}-\d{2}-\d{2}$/.test(row.date)) &&
       (row.price === undefined || (text(row.price) || typeof row.price === 'number') &&
         Number.isFinite(Number(row.price)) && Number(row.price) >= 0),
     decks: deck,
-    recipes: deck,
-    missions: row => optionalText(row, 'description') && Array.isArray(row.decks) &&
+    recipes: row => row.purpose === undefined && deck(row),
+    missions: row => optionalText(row, 'description', 'intro', 'win', 'lose') && Array.isArray(row.decks) &&
       row.decks.length === 2 && row.decks.every(nonempty) &&
       entries(row.placements, placement => [0, 1].includes(placement.side) &&
         nonempty(placement.cardId) && nonempty(placement.from) &&
         nonempty(placement.zone) && quantity(placement.count) && typeof placement.faceDown === 'boolean'),
-    terms: row => optionalText(row, 'description', 'action')
+    terms: row => optionalText(row, 'description', 'action', 'cardId', 'phrase', 'source', 'destination') &&
+      (row.count === undefined || quantity(row.count) && row.count <= 99)
   };
 
   function unpack(kind, data) {
@@ -119,5 +128,5 @@ const TcgData = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return {labels, load, save, importFile, download};
+  return {labels, deckPurposes, load, save, importFile, download};
 })();

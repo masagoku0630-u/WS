@@ -15,15 +15,17 @@
     const choices = new Map();
     for (const [kind, rows] of [['deck', decks], ['recipe', recipes]]) {
       for (const row of rows.sort(byName)) {
-        if (!row.draft && row.cards.length) choices.set(`${kind}:${row.id}`, row);
+        if (!row.draft && row.cards.length && row.purpose !== 'template') choices.set(`${kind}:${row.id}`, row);
       }
     }
     return {cards, choices, missions};
   }
 
   function deckSelectors(choices) {
-    const options = Array.from(choices, ([id, deck]) =>
-      [id, id.startsWith('recipe:') ? `再現デッキ：${deck.name}` : deck.name]);
+    const options = Array.from(choices, ([id, deck]) => {
+      const label = id.startsWith('recipe:') ? '再現デッキ' : TcgData.deckPurposes[deck.purpose];
+      return [id, label ? `${label}：${deck.name}` : deck.name];
+    });
     return players.map(() => select(options, '選択してください', {required: true}));
   }
 
@@ -67,7 +69,7 @@
     return positions;
   }
 
-  function play(main, decks, cards, mission) {
+  function play(main, decks, cards, mission, terms) {
     const byId = new Map(cards.map(card => [card.id, card]));
     const board = createBoard(decks, mission?.placements);
     if (!mission) for (const zones of board) shuffle(zones.get('deck') || []);
@@ -90,6 +92,18 @@
       render();
     }
 
+    function runAbility(side, term) {
+      const zones = board[side];
+      const source = zones.get(term.source);
+      const destination = zones.get(term.destination);
+      const moved = source.splice(0, term.count);
+      moved.forEach(card => { card.faceDown = Boolean(boardZones.get(term.destination).faceDown); });
+      destination.unshift(...moved);
+      selected = undefined;
+      notice.textContent = `${term.name}：${moved.length}枚を${boardZones.get(term.destination).label}に移動しました。`;
+      render();
+    }
+
     function renderActions() {
       if (!selected) {
         actions.replaceChildren(el('p', {}, '盤面のカードを選ぶと、移動や表裏の切り替えができます。'));
@@ -106,11 +120,21 @@
       function sync() { moveControl.disabled = Number(target.value) === side && destination.value === zone; }
       target.addEventListener('change', sync);
       destination.addEventListener('change', sync);
+      const available = card.faceDown ? [] : terms.filter(term => (term.cardId || term.phrase) &&
+        (!term.cardId || term.cardId === card.id) && (!term.phrase || details?.effect?.includes(term.phrase)) &&
+        term.source !== term.destination && Number.isSafeInteger(term.count) &&
+        board[side].has(term.source) && board[side].has(term.destination));
       actions.replaceChildren(
         el('strong', {}, card.faceDown ? '裏向きカード' : details?.name || card.id),
         field('移動先プレイヤー', target), field('移動先ゾーン', destination), moveControl,
         button(card.faceDown ? '表にする' : '裏にする', () => { card.faceDown = !card.faceDown; render(); }),
-        !card.faceDown && details ? button('詳細を見る', () => cardDetails(details, cards)) : null,
+        ...(!card.faceDown && details ? [button('詳細を見る', () => cardDetails(details, cards))] : []),
+        ...available.map(term => button(`能力を使う：${term.name}`, () =>
+          TcgUI.dialog(term.name, el('p', {class: 'multiline'}, term.description),
+            button('処理する', event => {
+              event.currentTarget.closest('dialog').close();
+              runAbility(side, term);
+            })))),
         button('選択を解除', () => { selected = undefined; render(); }));
     }
 
@@ -138,23 +162,27 @@
       renderActions();
     }
 
-    main.replaceChildren(
-      mission ? el('section', {class: 'panel'}, el('h2', {}, mission.name),
-        mission.description ? el('p', {class: 'multiline'}, mission.description) : null) : null,
+    const missionPanel = mission ? [el('section', {class: 'panel'}, el('h2', {}, mission.name),
+      mission.description ? el('p', {class: 'multiline'}, mission.description) : null,
+      mission.intro ? button('開始前の会話を読む', () => TcgUI.dialog('開始前', el('p', {class: 'multiline'}, mission.intro))) : null,
+      ...[['勝利', mission.win], ['敗北', mission.lose]].filter(([, text]) => text).map(([label, text]) =>
+        button(`${label}で終了`, () => TcgUI.dialog(label, el('p', {class: 'multiline'}, text),
+          button('もう一度挑戦する', () => location.reload()), link('rules', 'ルール紹介に戻る')))))] : [];
+    main.replaceChildren(...missionPanel,
       el('div', {class: 'toolbar'}, turnLabel,
         game.phases.length > 1 ? button('次のフェイズ', () => {
           phase = (phase + 1) % game.phases.length;
           render();
         }) : null,
         button('ターンを交代', () => { active = 1 - active; turn++; phase = 0; render(); }),
-        button('盤面をリセット', () => play(main, decks, cards, mission)),
+        button('盤面をリセット', () => play(main, decks, cards, mission, terms)),
         link('fight', 'デッキ選択に戻る')),
       actions, notice, stage);
     render();
   }
 
   TcgViews.fight = async main => {
-    const {cards, choices, missions} = await readFightData();
+    const [{cards, choices, missions}, terms] = await Promise.all([readFightData(), TcgData.load('terms')]);
     const notice = status();
     const missionId = query.get('mission');
     const mission = missions.find(mission => mission.id === missionId);
@@ -162,7 +190,7 @@
       if (!mission) throw Error('指定したミッションが見つかりません。');
       const decks = mission.decks.map(id => choices.get(id));
       if (decks.some(deck => !deck)) throw Error('ミッションで使うデッキが見つかりません。');
-      play(main, decks, cards, mission);
+      play(main, decks, cards, mission, terms);
       return;
     }
     const controls = deckSelectors(choices);
@@ -171,14 +199,15 @@
       el('button', {type: 'submit'}, '対戦を始める'));
     form.addEventListener('submit', event => {
       event.preventDefault();
-      try { play(main, controls.map(control => choices.get(control.value)), cards); }
+      try { play(main, controls.map(control => choices.get(control.value)), cards, null, terms); }
       catch (error) { notice.textContent = errorText(error); }
     });
+    const missionList = missions.length ? [el('section', {class: 'panel'}, el('h2', {}, 'ミッション'),
+      el('ul', {class: 'record-list'}, ...missions.sort(byName).map(mission =>
+        el('li', {}, link('fight', mission.name, {mission: mission.id})))))] : [];
     main.replaceChildren(choices.size ? form : el('section', {class: 'panel'},
       el('p', {}, '練習対戦に使うデッキを登録してください。'), link('decks')),
-    notice, missions.length ? el('section', {class: 'panel'}, el('h2', {}, 'ミッション'),
-      el('ul', {class: 'record-list'}, ...missions.sort(byName).map(mission =>
-        el('li', {}, link('fight', mission.name, {mission: mission.id}))))) : null);
+    notice, ...missionList);
   };
 
   TcgViews.missionEditor = async main => {
@@ -192,6 +221,8 @@
     const id = el('input', {required: true, value: current?.id || '', readonly: current ? '' : null});
     const name = el('input', {required: true, value: current?.name || ''});
     const description = el('textarea', {rows: 3}, current?.description || '');
+    const story = Object.fromEntries([['intro', '開始前の会話'], ['win', '勝利時の会話'], ['lose', '敗北時の会話']]
+      .map(([key, label]) => [key, {label, input: el('textarea', {rows: 3}, current?.[key] || '')}]));
     const controls = deckSelectors(choices);
     for (const [side, deck] of (current?.decks || []).entries()) {
       if (!choices.has(deck)) controls[side].add(new Option(`未登録：${deck}`, deck));
@@ -258,6 +289,7 @@
         if (!current && saved.some(row => row.id === id.value.trim())) throw Error('同じIDがすでに登録されています。');
         const record = {
           id: id.value.trim(), name: name.value.trim(), description: description.value.trim(),
+          ...Object.fromEntries(Object.entries(story).map(([key, {input}]) => [key, input.value.trim()])),
           decks: controls.map(control => control.value),
           placements: rows.map(row => {
             const [from, cardId] = JSON.parse(row.card.value);
@@ -284,6 +316,8 @@
     });
     form.append(el('div', {class: 'form-grid'}, field('ミッションID', id), field('ミッション名', name),
       field('説明', description), ...controls.map((control, side) => field(players[side], control))),
+    el('details', {}, el('summary', {}, 'ミッションの会話'),
+      el('div', {class: 'form-grid'}, ...Object.values(story).map(({label, input}) => field(label, input)))),
     el('h2', {}, '開始時の配置'), el('p', {}, '配置を追加しなかったカードは、設定済みの開始ゾーンに入ります。'),
     el('div', {class: 'toolbar'}, ...add), layout,
     el('div', {class: 'toolbar'}, el('button', {type: 'submit'}, '保存する'), preview));

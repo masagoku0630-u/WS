@@ -76,6 +76,16 @@ const TcgUI = (() => {
     }
   }
 
+  function webURL(source) {
+    if (typeof source !== 'string' || !source.trim()) return null;
+    try {
+      const url = new URL(source, document.baseURI);
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
+
   function transfer(kind, status, onImport) {
     const file = el('input', {type: 'file', accept: '.json,application/json'});
     file.addEventListener('change', async () => {
@@ -118,12 +128,15 @@ const TcgUI = (() => {
       ...game.cardFields.map(field => [field.label, card.fields?.[field.id]])
     ].filter(([, value]) => value);
     const related = cards.filter(row => card.related?.includes(row.id));
+    const otherPrints = cards.filter(row => row.id !== card.id && row.name === card.name);
+    const showCards = (label, rows) => rows.length ? el('section', {}, el('h3', {}, label),
+      el('div', {class: 'card-grid'}, ...rows.map(row => cardTile(row, cards)))) : null;
     dialog(card.name, el('div', {class: 'card-detail'},
       image(card.image, card.name),
       el('dl', {}, ...details.flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, value)]))),
     card.effect ? el('p', {class: 'multiline'}, card.effect) : null,
-    related.length ? el('section', {}, el('h3', {}, 'おすすめカード'),
-      el('ul', {}, ...related.map(row => el('li', {}, `${row.name}（${row.id}）`)))) : null);
+    showCards('同名カードの別バージョン', otherPrints),
+    showCards('おすすめカード', related));
   }
 
   function cardTile(card, cards) {
@@ -138,6 +151,6 @@ const TcgUI = (() => {
   const status = () => el('p', {role: 'status', class: 'status'});
   const matches = (query, ...values) => values.some(value => normalize(value).includes(normalize(query)));
   const byName = (a, b) => a.name.localeCompare(b.name, 'ja') || a.id.localeCompare(b.id, 'ja', {numeric: true});
-  return {titles, query, errorText, el, url, link, button, field, select, image, transfer,
+  return {titles, query, errorText, el, url, link, button, field, select, image, webURL, transfer,
     dialog, cardDetails, cardTile, status, matches, byName};
 })();
