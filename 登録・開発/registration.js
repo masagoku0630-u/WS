@@ -1,15 +1,18 @@
 (() => {
   const {el, field, select, button, link, image, status, transfer, errorText, byName} = TcgUI;
   const imageField = {id: 'image', label: '画像', type: 'file'};
+  const cardFields = Object.fromEntries(game.cardFields.map(def => [def.id, {...def, extra: true}]));
   const definitions = {
     cardEditor: {
       kind: 'cards', idLabel: 'カード番号',
       fields: [
+        {...imageField, label: 'カード画像'},
         {id: 'name', label: 'カード名', required: true}, {id: 'furigana', label: 'フリガナ'},
-        {id: 'product', label: '収録商品番号'}, {id: 'type', label: 'カードの種類'},
+        cardFields.level, {id: 'type', label: 'カードの種類'}, cardFields.trigger, cardFields.power,
+        cardFields.side, cardFields.color, cardFields.cost, cardFields.soul, cardFields.traits,
         {id: 'rarity', label: 'レアリティ'}, {id: 'effect', label: '効果テキスト', type: 'textarea'},
-        ...game.cardFields.map(definition => ({...definition, extra: true})),
-        {id: 'related', label: 'おすすめカード番号（1行に1件）', type: 'textarea'}, imageField
+        {id: 'product', label: '収録商品番号'},
+        {id: 'related', label: 'おすすめカード番号（1行に1件）', type: 'textarea'}
       ]
     },
     productEditor: {
@@ -56,6 +59,85 @@
         el('strong', {}, TcgUI.titles[page]), el('span', {}, description))), ...presets));
   };
 
+  function bindManualDropdown(node, input, dropdown, label) {
+    input.classList.add('registration-manual-input');
+    input.placeholder = '直接入力、または下の候補から選択';
+    dropdown.setAttribute('aria-label', `${label}の候補`);
+    node.append(dropdown);
+
+    let locked = false;
+    let composing = false;
+    let setInitial = () => {};
+    let updateLock = () => {};
+
+    function setValue(value) {
+      if (!value) setInitial('');
+      if (locked) value = input.value;
+      if (value && !Array.from(dropdown.options).some(option => option.value === value)) {
+        dropdown.add(new Option(value, value));
+      }
+      input.value = value;
+      dropdown.value = value;
+      updateLock();
+    }
+
+    dropdown.addEventListener('change', () => setValue(dropdown.value));
+    input.addEventListener('input', () => {
+      if (!composing) setValue(input.value);
+    });
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      setValue(input.value);
+    });
+
+    if (dropdown.id === 'rarity') {
+      const group = el('div', {class: 'rarity-initials', role: 'group', 'aria-label': 'レアリティの頭文字'});
+      const initials = [...new Set(Array.from(dropdown.options, option => option.value.trim().charAt(0))
+        .filter(Boolean))].sort();
+      let active = '';
+      const filters = ['', ...initials].map(initial => button(initial || 'すべて', () => {
+        setInitial(initial === active ? '' : initial);
+        dropdown.focus({preventScroll: true});
+        try {
+          dropdown.showPicker?.();
+        } catch {
+          // ブラウザが自動表示を許可しない場合も通常の選択操作は維持する。
+        }
+      }, {'data-initial': initial, 'aria-pressed': String(initial === active)}));
+      setInitial = initial => {
+        active = initial;
+        for (const option of dropdown.options) {
+          option.hidden = !!active && !!option.value && !option.value.startsWith(active);
+          option.disabled = option.hidden;
+        }
+        for (const filter of filters) {
+          filter.setAttribute('aria-pressed', String(filter.dataset.initial === active));
+        }
+      };
+
+      const lock = button('レアリティを固定', () => setLocked(!locked), {class: 'rarity-lock'});
+      updateLock = () => {
+        lock.disabled = !locked && !input.value.trim();
+        lock.textContent = locked ? '固定を解除' : 'レアリティを固定';
+        lock.setAttribute('aria-pressed', String(locked));
+      };
+      function setLocked(value) {
+        locked = value;
+        dropdown.disabled = input.disabled = locked;
+        for (const filter of filters) filter.disabled = locked;
+        updateLock();
+      }
+      window.addEventListener('pageshow', event => {
+        if (event.persisted && locked) setLocked(false);
+      });
+      group.append(...filters, lock);
+      input.before(group);
+      updateLock();
+    }
+    return setValue;
+  }
+
   async function register(main, {kind, idLabel, fields}) {
     let rows = await TcgData.load(kind);
     const products = kind === 'cards' ? await TcgData.load('products') : [];
@@ -66,6 +148,7 @@
     const preview = el('div', {class: 'image-preview'});
     const removeImage = el('input', {type: 'checkbox'});
     const form = el('form', {class: 'form panel'});
+    const dropdowns = cardForm ? document.getElementById('card-registration-options').content : null;
     const inputFields = fields.map((def, index) => {
       const attributes = {required: def.required ? '' : null};
       const control = def.choices ? select(def.choices, '指定なし') :
@@ -82,7 +165,10 @@
         node.append(el('datalist', {id: list}, ...options.map(([value, label]) =>
           el('option', {value, label}))));
       }
-      return {def, control, node};
+      const dropdown = dropdowns?.getElementById(def.id)?.cloneNode(true);
+      const setValue = dropdown ? bindManualDropdown(node, control, dropdown, def.label) :
+        value => { control.value = value; };
+      return {def, control, node, setValue};
     });
     let editing = null;
     const imageInput = inputFields.find(({def}) => def.type === 'file')?.control;
@@ -124,10 +210,10 @@
       const choices = select(matches.map(row => [row.id, `${row.name}（${row.id}）`]));
       TcgUI.dialog('コピー元を選択', field('同名カード', choices), button('入力に反映', () => {
         const source = matches.find(row => row.id === choices.value);
-        for (const {def, control} of inputFields) {
+        for (const {def, setValue} of inputFields) {
           if (def.type === 'file' || ['name', 'product', 'rarity'].includes(def.id)) continue;
           const value = def.extra ? source.fields?.[def.id] : source[def.id];
-          control.value = Array.isArray(value) ? value.join('\n') : value ?? '';
+          setValue(Array.isArray(value) ? value.join('\n') : value ?? '');
         }
         choices.closest('dialog').close();
       }));
@@ -186,9 +272,9 @@
       id.readOnly = Boolean(row);
       removeImage.checked = false;
       imageUrl.value = '';
-      for (const {def, control} of inputFields) {
+      for (const {def, setValue} of inputFields) {
         const value = def.extra ? row?.fields?.[def.id] : row?.[def.id];
-        control.value = def.type === 'file' ? '' : Array.isArray(value) ? value.join('\n') : value ?? '';
+        setValue(def.type === 'file' ? '' : Array.isArray(value) ? value.join('\n') : value ?? '');
       }
       if (productForm) populatePrices();
       showImage(row?.image);
@@ -211,12 +297,20 @@
       showImage(editing?.image);
     });
     const submit = el('button', {type: 'submit'}, '保存する');
-    form.append(el('div', {class: 'form-grid'},
-      field(idLabel, id), ...inputFields.map(({node}) => node)),
+    const removeImageField = imageInput ? field('保存済み画像を削除', removeImage) : null;
+    const fieldNodes = inputFields.map(({node}) => node);
+    const idField = field(idLabel, id);
+    if (cardForm) {
+      fieldNodes[0].append(preview, removeImageField);
+      fieldNodes.splice(1, 0, idField);
+    } else {
+      fieldNodes.unshift(idField);
+    }
+    form.append(el('div', {class: 'form-grid'}, ...fieldNodes),
       cardForm ? el('div', {class: 'toolbar'}, relatedPicker, copySameName) : null,
       productForm ? field('登録済みの価格から入力', pricePreset) : null,
       productForm ? field('表紙画像のURL・パス', imageUrl) : null,
-      imageInput ? preview : null, imageInput ? field('保存済み画像を削除', removeImage) : null,
+      productForm ? preview : null, productForm ? removeImageField : null,
       el('div', {class: 'toolbar'}, submit, button('新規登録に切り替える', () => loadRow(null))));
     form.addEventListener('submit', async event => {
       event.preventDefault();

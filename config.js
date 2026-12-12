@@ -3,8 +3,16 @@ const game = {
   name: 'ヴァイスシュヴァルツ',
   productCategories: ['構築済みデッキ', 'ブースターパック'],
 
-  // {id: 'type', label: 'カードの種類', options: ['分類名'], filter: true}
-  cardFields: [],
+  cardFields: [
+    {id: 'level', label: 'レベル'},
+    {id: 'trigger', label: 'トリガーの有無', choices: [['あり', 'あり'], ['なし', 'なし']]},
+    {id: 'power', label: 'パワー'},
+    {id: 'side', label: 'サイド'},
+    {id: 'color', label: '色'},
+    {id: 'cost', label: 'コスト'},
+    {id: 'soul', label: 'ソウル'},
+    {id: 'traits', label: '特徴'}
+  ],
   // {id: 'format', label: 'フォーマット名'}
   formats: [],
   // {id: 'main', label: 'メインデッキ', min: 0, max: 0, copyLimit: 0}

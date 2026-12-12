@@ -8,6 +8,7 @@
   <title>カード登録 | ヴァイスシュヴァルツ</title>
   <link rel="stylesheet" href="assets/reset.css">
   <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="登録・開発/register.css">
   <link rel="stylesheet" href="header.css">
   <script defer src="config.js"></script>
   <script defer src="assets/card-catalog.js"></script>
@@ -20,6 +21,21 @@
   <script defer src="assets/site.js"></script>
 </head>
 <body data-page="cardEditor">
+  <!-- 各プルダウンの候補は、対応する select に option を追加してください。 -->
+  <template id="card-registration-options">
+    <select id="side">
+      <option value="">選択してください</option>
+    </select>
+    <select id="color">
+      <option value="">選択してください</option>
+    </select>
+    <select id="cost">
+      <option value="">選択してください</option>
+    </select>
+    <select id="rarity">
+      <option value="">選択してください</option>
+    </select>
+  </template>
   <noscript>このページを利用するには JavaScript を有効にしてください。</noscript>
 </body>
 </html>
