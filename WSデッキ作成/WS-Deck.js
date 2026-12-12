@@ -73,16 +73,19 @@
     await render();
     format.addEventListener('change', renderSaved);
     const choices = game.formats.length ? game.formats : [{label: '新しいデッキを作る'}];
-    main.replaceChildren(el('section', {class: 'panel'},
+    main.replaceChildren(
+    el('section', {class: 'deck-list-section'}, el('h2', {}, '保存したデッキ'),
+      backup, notice, game.formats.length ? field('レギュレーション', format) : null, saved),
+    el('section', {class: 'deck-page-heading'},
+      el('h1', {}, `${game.name} デッキ作成`), el('p', {}, 'デッキの作成方法を選択してください。')),
+    el('section', {class: 'deck-selection-section'},
       el('h2', {}, game.formats.length ? 'レギュレーションを選択' : '新規デッキ'),
       el('div', {class: 'format-selection'}, ...choices.map(item =>
         el('a', {class: 'new-deck', href: TcgUI.url('deckEditor', item.id ? {format: item.id} : {})},
           el('strong', {}, item.label), item.description ? el('small', {}, item.description) : null)))),
-    el('section', {class: 'panel'}, el('h2', {}, '保存したデッキ'),
-      backup, notice, game.formats.length ? field('レギュレーション', format) : null, saved),
     ...Object.entries(presets).map(([purpose, target]) =>
-      el('section', {class: 'panel'}, el('h2', {}, purposes[purpose]), target)),
-    el('section', {class: 'panel'}, el('h2', {}, '再現デッキ'), recipes));
+      el('section', {class: 'deck-list-section'}, el('h2', {}, purposes[purpose]), target)),
+    el('section', {class: 'deck-list-section'}, el('h2', {}, '再現デッキ'), recipes));
   };
 
   async function editDeck(main, kind) {
@@ -170,6 +173,10 @@
     }
 
     function renderSummary() {
+      const headerCount = document.getElementById('headerDeckCount');
+      const review = document.getElementById('openDeckReview');
+      if (headerCount) headerCount.value = `現在 ${size(rows)}枚`;
+      if (review) review.disabled = false;
       summary.replaceChildren(el('h2', {tabindex: '-1'}, `デッキの内容（合計${size(rows)}枚）`),
         ...zones.map(([id, label]) => {
           const group = rows.filter(row => row.zone === id);
@@ -260,11 +267,7 @@
       recipeMode ? field('保存済み画像を削除', removeImage) : null),
     recipeMode ? el('div', {class: 'form-grid'}, artPreview, field('追加の写真', photos), field('動画', videos),
       field('保存済みの追加写真・動画を削除', clearMedia), mediaCount) : null,
-    el('div', {class: 'toolbar'}, field('追加先のゾーン', zone), field('カードを検索', keyword),
-      button('デッキ内容・枚数を確認', () => {
-        summary.scrollIntoView({block: 'start'});
-        summary.querySelector('h2').focus({preventScroll: true});
-      })), count,
+    el('div', {class: 'toolbar'}, field('追加先のゾーン', zone), field('カードを検索', keyword)), count,
     candidates, summary,
     el('div', {class: 'toolbar'}, complete, recipeMode || purpose ? null : draft));
     async function editorLinks() {

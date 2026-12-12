@@ -1,9 +1,9 @@
 :root {
   --accent: #e60012;
-  --text: #1f2835;
-  --border: #d5dbe5;
+  --text: #222;
+  --border: #bbc7d8;
   --surface: #fff;
-  --canvas: #f5f5f3;
+  --canvas: #f5f5f5;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -15,11 +15,11 @@ body {
   flex-direction: column;
   background: var(--canvas);
   color: var(--text);
-  font: 1rem / 1.6 system-ui, "Yu Gothic UI", sans-serif;
+  font: 1rem / 1.6 "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
   overflow-wrap: anywhere;
 }
 
-a { color: var(--accent); }
+a { color: #193b68; }
 a:hover { text-decoration-thickness: .14em; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 h1 { font-size: clamp(1.65rem, 4vw, 2.4rem); line-height: 1.25; margin-bottom: 1.25rem; }
@@ -46,8 +46,8 @@ button, .action {
 
 button:hover:not(:disabled), .action:hover { border-color: var(--accent); }
 button:disabled { cursor: default; opacity: .6; }
-.action, button[type=submit] { background: var(--accent); color: #fff; border-color: var(--accent); }
-button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.action, button[type=submit] { background: #193b68; color: #fff; border-color: #193b68; }
+button[aria-pressed=true] { background: #193b68; color: #fff; border-color: #193b68; }
 input:not([type=checkbox]):not([type=file]), select, textarea {
   border: 1px solid #a8b1be;
   border-radius: .35rem;
@@ -60,9 +60,7 @@ input:not([type=checkbox]):not([type=file]), select, textarea {
 .site-header .logo-mark { flex-shrink: 0; }
 .site-header :focus-visible { outline-color: #f0d000; outline-offset: -3px; }
 .container { width: min(1180px, calc(100% - 2rem)); margin: 2.5rem auto; flex: 1; }
-.page-title { margin-bottom: 1.75rem; border-bottom: 2px solid var(--accent); }
-.page-decks .page-title h1 { font-size: clamp(1.125rem, 5.25vw, 2.4rem); text-wrap: balance; }
-.page-products .page-title { text-align: center; }
+.page-title h1 { text-wrap: balance; }
 .page-rules, .page-admin { max-width: 1000px; }
 .home-main { flex: 1; }
 .back { display: inline-block; margin-bottom: .75rem; }
@@ -96,9 +94,10 @@ body[data-page=home] .data-note:empty { display: none; }
   gap: .85rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
-.admin-tool { border-top: 3px solid var(--accent); text-decoration: none; }
-.admin-tool:hover { border-color: var(--accent); }
-.admin-tool span { color: var(--text); font-size: .9rem; }
+.admin-tool { padding: 24px; border: 1px solid #d4dfeb; border-radius: 12px; box-shadow: 0 4px 14px #18324a12; color: inherit; text-decoration: none; }
+.admin-tool:hover { border-color: #4279ba; box-shadow: 0 6px 20px #18324a26; }
+.admin-tool strong { display: block; font-size: 20px; text-wrap: balance; }
+.admin-tool span { line-height: 1.7; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; }
 .field { display: grid; gap: .28rem; min-width: 0; max-width: 100%; }
 .field > label { font-size: .9rem; font-weight: 600; }
@@ -123,7 +122,7 @@ details[open] > :not(summary) { margin-top: .6rem; }
 .rule-options li { margin: 0; }
 .zone-guide dd { margin-bottom: .65rem; }
 
-.search-area { padding: 1.25rem; gap: 1rem; }
+.search-area { padding: 25px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px #0001; }
 .card-grid {
   display: grid;
   gap: .7rem;
@@ -210,3 +209,95 @@ dd + dt { margin-top: .4rem; }
 }
 
 .card-list-end { grid-column: 1 / -1; block-size: 1px; pointer-events: none; }
+
+.page-cards { width: min(1200px, calc(100% - 32px)); }
+.page-cards .page-title h1 { text-align: center; font-size: clamp(24px, 4vw, 32px); }
+.page-cards .search-area { width: min(100%, 1100px); margin: 0 auto 24px; }
+.page-cards .search-area > .field { margin-bottom: 25px; }
+.page-cards .search-area > .field > label { font-size: 18px; color: #222; }
+.page-cards .search-area > .field > :is(input, select) { padding: 12px 15px; border-color: #ccc; }
+.page-cards .search-area > .toolbar { justify-content: center; }
+.page-cards #cardList, .deck-editor-view .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 25px;
+}
+:is(.page-cards, .deck-editor-view) .card-tile { border: 0; box-shadow: 0 2px 8px #0001; }
+:is(.page-cards, .deck-editor-view) .card-tile img,
+:is(.page-cards, .deck-editor-view) .card-placeholder { aspect-ratio: 260 / 380; background: #fff; }
+.card-detail { gap: 24px; }
+dialog:has(.card-detail) { width: min(900px, calc(100% - 24px)); padding: 24px; }
+.card-detail img { width: min(260px, 100%); max-height: none; }
+
+.registration-page { background: #eef2f7; color: #182b46; font-family: system-ui, sans-serif; }
+.registration-page .container { width: min(960px, calc(100% - 40px)); margin: 32px auto; }
+.registration-page h1 { font-size: clamp(18px, 4vw, 36px); margin-block: .6em; }
+.page-admin .tiles { gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.registration-page :is(.page-productEditor, .page-termEditor) .form-grid,
+.page-cardEditor .form-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.page-productEditor .form { padding: 0; background: transparent; border: 0; }
+.registration-page :is(input:not([type=checkbox]), select, textarea) { padding: 10px; }
+.registration-page textarea { min-height: 100px; }
+body[data-page=cardEditor] { background: #f4f6f9; color: #333; }
+.registration-page .page-cardEditor { width: min(100%, calc(100% - 32px)); }
+.page-cardEditor h1 { text-align: center; color: #1a202c; font-size: 1.75rem; letter-spacing: .05em; }
+.page-cardEditor .page-content { width: min(100%, 600px); margin: auto; }
+.page-cardEditor .form {
+  border: 0;
+  border-radius: 12px;
+  padding: clamp(16px, 4vw, 32px);
+  box-shadow: 0 4px 12px #0000000d;
+}
+.page-cardEditor .field > label { color: #4a5568; }
+.page-cardEditor :is(input:not([type=checkbox]), select, textarea) { border-color: #cbd5e0; }
+.page-cardEditor input[type=file] { background: #fafbfc; border: 1px dashed #cbd5e0; border-radius: 6px; width: 100%; }
+.page-termEditor .form { border-color: #b9c8dc; padding: 16px; }
+body[data-page=missionEditor] { background: #f4f6fa; color: #192b49; }
+.registration-page .page-missionEditor { width: min(1100px, calc(100% - 32px)); }
+.page-missionEditor .form { background: transparent; border: 0; padding: 0; }
+.page-missionEditor .form > .form-grid { grid-template-columns: minmax(0, 1fr); }
+.page-missionEditor :is(button, .action) { background: #192b49; color: #fff; }
+.deck-editor-view .page-title h1 { font-size: clamp(20px, 4vw, 28px); text-align: start; }
+.deck-editor-view .form { padding: 0; border: 0; background: transparent; }
+.deck-editor-view .form-grid, .deck-editor-view .form > .toolbar,
+.deck-editor-view .transfer { padding: 18px 22px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px #0001; }
+.deck-editor-view .form select, .deck-editor-view .form input:not([type=checkbox]) { padding: 10px; }
+.deck-editor-view .counter { justify-content: center; }
+.deck-editor-view .counter button { font-size: 22px; }
+.page-missionEditor .placement { background: #fff; }
+.editor-header .header-inner { justify-content: flex-start; gap: clamp(4px, 1.5vw, 24px); }
+.editor-header .portfolio-notice { margin: 0; flex-shrink: 0; }
+.editor-header #headerDeckCount { color: #fff; font-weight: 700; white-space: nowrap; }
+.editor-header #openDeckReview {
+  margin-left: auto;
+  padding: .55em 1em;
+  border: 1px solid #adb8c9;
+  border-radius: 6px;
+  background: #fff;
+  color: #18263e;
+  font-weight: 700;
+}
+.editor-header .editor-home { padding: .45em .65em; border: 1px solid currentColor; border-radius: 6px; color: #fff; font-weight: 700; text-align: center; }
+.deck-summary h2 { scroll-margin-top: 90px; }
+@media (min-width: 769px) { .editor-header .global-nav { display: none; } }
+
+@media (max-width: 768px) {
+  .page-cards #cardList, .deck-editor-view .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .page-cards .search-area, dialog:has(.card-detail) { padding: 14px; }
+  .deck-editor-view .form-grid, .deck-editor-view .form > .toolbar, .deck-editor-view .transfer { padding: 12px; }
+  body:has(.editor-header) { padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
+  .editor-header .header-inner { flex-wrap: wrap; padding-inline: 8px; }
+  .editor-header #headerDeckCount { margin-left: auto; font-size: 14px; }
+  .editor-header .editor-home { flex: 0 1 7em; min-width: 0; font-size: 12px; line-height: 1.25; }
+  .editor-header #openDeckReview {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    min-height: 54px;
+    padding-bottom: calc(.65em + env(safe-area-inset-bottom));
+    border-radius: 0;
+    box-shadow: 0 -2px 10px #0003;
+  }
+}

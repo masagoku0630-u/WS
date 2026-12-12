@@ -5,7 +5,8 @@ TcgViews.products = async main => {
   if (selected !== null) {
     const product = products.find(row => row.id === selected);
     main.replaceChildren(link('products', '商品一覧に戻る', undefined, 'back'),
-      product ? productCard(product, true) : el('p', {role: 'status'}, '指定された商品は見つかりません。'));
+      product ? el('div', {class: 'product-detail'}, productCard(product, true))
+        : el('p', {role: 'status'}, '指定された商品は見つかりません。'));
     return;
   }
   const keyword = el('input', {type: 'search', placeholder: '商品名・商品番号'});
@@ -27,7 +28,8 @@ TcgViews.products = async main => {
       group.append(button(value || 'すべて', event => {
         for (const tab of group.children) tab.setAttribute('aria-pressed', String(tab === event.currentTarget));
         resetPage();
-      }, {'data-value': value, 'aria-pressed': String(!value)}));
+      }, {class: className === 'category-tabs' ? 'category-tab' : 'release-year-tab',
+        'data-value': value, 'aria-pressed': String(!value)}));
     }
     return group;
   }
@@ -42,12 +44,12 @@ TcgViews.products = async main => {
     return el('article', {class: 'product-card'},
       el('div', {class: 'product-image'}, image(product.image, '') ||
         el('span', {}, `画像未登録（${product.id}）`)),
+      el('p', {class: `product-type ${product.category === '構築済みデッキ' ? 'deck' : 'booster'}`},
+        product.category || '商品情報'),
       el('div', {class: 'product-info'},
-        product.category ? el('p', {class: 'product-type'}, product.category) : null,
-        el('h2', {class: 'multiline'}, product.title || product.name),
-        el('p', {}, product.id),
-        release ? el(product.date ? 'time' : 'p', {datetime: product.date || null}, release) : null,
-        price ? el('p', {class: 'multiline'}, price) : null,
+        el('h3', {class: 'multiline'}, `【${product.id}】\n${product.title || product.name}`),
+        release ? el(product.date ? 'time' : 'p', {class: 'release-date', datetime: product.date || null}, release) : null,
+        price ? el('p', {class: 'price multiline'}, '希望小売価格', el('strong', {}, price)) : null,
         product.description ? el('p', {class: 'multiline'}, product.description) : null,
         detail && external ? el('p', {}, el('a', {href: external, target: '_blank', rel: 'noopener noreferrer'}, '商品ページを開く')) : null,
         detail ? null : el('p', {}, link('products', '商品詳細を見る', {product: product.id})),
@@ -68,21 +70,31 @@ TcgViews.products = async main => {
     const last = Math.ceil(filtered.length / perPage);
     count.textContent = !products.length ? '商品はまだ登録されていません。' :
       filtered.length ? `${filtered.length}件` : '条件に一致する商品はありません。';
-    grid.replaceChildren(...filtered.slice(start, start + perPage).map(productCard));
-    pagination.hidden = last <= 1;
-    previous.disabled = currentPage === 1;
-    next.disabled = currentPage >= last;
-    position.textContent = `${currentPage} / ${last}`;
+    grid.replaceChildren(...filtered.slice(start, start + perPage).map(product => productCard(product)));
+    pagination.replaceChildren();
+    if (last > 1) {
+      const pages = new Set([1, currentPage - 1, currentPage, currentPage + 1, last]);
+      const pageNumbers = [...pages].filter(page => page >= 1 && page <= last).sort((a, b) => a - b);
+      const go = page => { currentPage = page; render(); heading.scrollIntoView({block: 'start'}); };
+      const arrow = (label, text, page, disabled) =>
+        button(text, () => go(page), {class: 'page-button', 'aria-label': label, disabled: disabled ? '' : null});
+      pagination.append(arrow('前のページ', '‹', currentPage - 1, currentPage === 1));
+      pageNumbers.forEach((page, index) => {
+        if (index && page - pageNumbers[index - 1] > 1) pagination.append(el('span', {}, '…'));
+        pagination.append(button(String(page), () => go(page),
+          {class: 'page-button', 'aria-current': page === currentPage ? 'page' : null}));
+      });
+      pagination.append(arrow('次のページ', '›', currentPage + 1, currentPage === last));
+    }
   }
   function resetPage() { currentPage = 1; render(); }
-  const previous = button('前のページ', () => { currentPage--; render(); });
-  const next = button('次のページ', () => { currentPage++; render(); });
-  const position = el('span', {'aria-live': 'polite'});
-  pagination.append(previous, position, next);
+  const heading = el('h2', {id: 'productHeading'}, '商品一覧');
   keyword.addEventListener('input', resetPage);
   sort.addEventListener('change', resetPage);
   main.replaceChildren(category, ...(years.length ? [year] : []),
-    el('div', {class: 'toolbar goods-toolbar'}, field('商品を検索', keyword), field('並び順', sort)),
-    count, grid, pagination);
+    el('section', {class: 'product-section', 'aria-labelledby': 'productHeading'},
+      el('div', {class: 'goods-heading'}, heading, count,
+        el('div', {class: 'toolbar goods-toolbar'}, field('商品を検索', keyword), field('並び順', sort))),
+      grid, pagination));
   render();
 };

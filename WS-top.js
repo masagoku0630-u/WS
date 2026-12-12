@@ -9,22 +9,25 @@ TcgViews.home = async main => {
   const grid = el('div', {class: 'release-grid', id: 'release-grid'});
   const releaseStatus = el('p', {class: 'data-note', role: 'status'});
   const art = el('div', {class: 'hero-art', id: 'hero-art'});
-  const label = el('span', {class: 'status', id: 'hero-status', hidden: ''});
+  const label = el('span', {class: 'status', id: 'hero-status'}, '新商品情報');
   main.replaceChildren(
     el('section', {class: 'release-hero', 'aria-labelledby': 'hero-title'},
       el('div', {class: 'hero-inner'},
-        el('div', {class: 'hero-copy'}, label,
+        el('div', {class: 'hero-copy'}, el('p', {class: 'eyebrow'}, `${game.brand} / PRODUCT NEWS`), label,
           el('p', {class: 'hero-category', id: 'hero-category'}),
           el('h1', {id: 'hero-title'}, '新商品情報'),
           el('p', {class: 'hero-date', id: 'hero-date'}),
+          el('p', {class: 'hero-description'}, '新しいカードや、次のデッキに使う商品を探せます。'),
           link('products', '商品情報を見る →', undefined, 'primary-link')), art)),
     el('div', {class: 'home-content'},
       el('section', {class: 'release-section', 'aria-labelledby': 'release-title'},
         el('div', {class: 'section-heading'},
-          el('h2', {id: 'release-title'}, '発売予定・最近の商品'), link('products', 'すべての商品を見る →')),
-        releaseStatus, grid),
+          el('div', {}, el('p', {class: 'eyebrow'}, 'RELEASE CALENDAR'),
+            el('h2', {id: 'release-title'}, '発売予定・最近の商品')), link('products', 'すべての商品を見る →')),
+        grid, releaseStatus),
       el('section', {class: 'tools-section', 'aria-labelledby': 'tools-title'},
-        el('div', {class: 'section-heading'}, el('h2', {id: 'tools-title'}, '次は、何をする？')),
+        el('div', {class: 'section-heading'}, el('div', {}, el('p', {class: 'eyebrow'}, "LET'S PLAY"),
+          el('h2', {id: 'tools-title'}, '次は、何をする？'))),
         el('div', {class: 'tools-grid'}, ...tools.map(([page, title, description]) =>
           el('a', {href: url(page), class: 'tool-card'},
             el('h3', {}, title, el('span', {'aria-hidden': 'true'}, '→')), el('p', {}, description)))))));

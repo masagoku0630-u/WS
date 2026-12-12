@@ -1,5 +1,6 @@
 const game = {
   id: 'WS',
+  brand: 'WEISS SCHWARZ',
   name: 'ヴァイスシュヴァルツ',
   productCategories: ['構築済みデッキ', 'ブースターパック'],
 

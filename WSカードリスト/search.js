@@ -31,9 +31,9 @@ TcgViews.cards = async main => {
   }
   keyword.addEventListener('input', render);
   for (const {control} of filters) control.addEventListener('change', render);
-  const search = el('form', {class: 'panel search-area', 'aria-label': 'カード検索条件'},
-    el('div', {class: 'form-grid'}, field(product.label, product.control), field('キーワード検索', keyword),
-      ...additional.map(({label, control}) => field(label, control))),
+  const search = el('form', {class: 'search-area', 'aria-label': 'カード検索条件'},
+    field('キーワード検索', keyword), field(product.label, product.control),
+    ...additional.map(({label, control}) => field(label, control)),
     el('div', {class: 'toolbar'}, el('button', {type: 'submit'}, '検索'),
       button('リセット', () => {
         keyword.value = '';

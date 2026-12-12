@@ -77,6 +77,7 @@
     const stage = el('div', {class: 'board'});
     const actions = el('div', {class: 'toolbar board-actions'});
     const turnLabel = status();
+    turnLabel.classList.add('fight-turn');
     let selected;
     let active = 0;
     let turn = 1;
@@ -141,7 +142,9 @@
     function render() {
       const phaseLabel = game.phases[phase];
       turnLabel.textContent = `ターン ${turn} ／ ${players[active]}${phaseLabel ? ` ／ ${phaseLabel}` : ''}`;
-      stage.replaceChildren(...board.map((zones, side) => el('section', {class: 'panel player-board'},
+      stage.replaceChildren(...[1, 0].map(side => {
+        const zones = board[side];
+        return el('section', {class: 'panel player-board', 'data-side': side === 1 ? 'opponent' : 'player'},
         el('h2', {}, `${players[side]} — ${decks[side].name}`),
         ...Array.from(zones, ([zone, pile]) => {
           const name = boardZones.get(zone).label;
@@ -157,8 +160,9 @@
             el('div', {class: 'board-pile'}, ...(zone === 'deck' ? pile.slice(0, 1) : pile).map(card =>
               button(card.faceDown ? '裏向きカード' : byId.get(card.id)?.name || card.id,
                 () => { selected = {side, zone, card}; render(); },
-                {'aria-pressed': selected?.card === card}))));
-        }))));
+                {'aria-pressed': selected?.card === card, class: card.faceDown ? 'board-card is-hidden' : 'board-card'}))));
+        }));
+      }));
       renderActions();
     }
 
@@ -168,8 +172,8 @@
       ...[['勝利', mission.win], ['敗北', mission.lose]].filter(([, text]) => text).map(([label, text]) =>
         button(`${label}で終了`, () => TcgUI.dialog(label, el('p', {class: 'multiline'}, text),
           button('もう一度挑戦する', () => location.reload()), link('rules', 'ルール紹介に戻る')))))] : [];
-    main.replaceChildren(...missionPanel,
-      el('div', {class: 'toolbar'}, turnLabel,
+    main.replaceChildren(...missionPanel, turnLabel, stage,
+      el('div', {class: 'toolbar fight-controls'},
         game.phases.length > 1 ? button('次のフェイズ', () => {
           phase = (phase + 1) % game.phases.length;
           render();
@@ -177,7 +181,7 @@
         button('ターンを交代', () => { active = 1 - active; turn++; phase = 0; render(); }),
         button('盤面をリセット', () => play(main, decks, cards, mission, terms)),
         link('fight', 'デッキ選択に戻る')),
-      actions, notice, stage);
+      actions, notice);
     render();
   }
 
@@ -194,7 +198,7 @@
       return;
     }
     const controls = deckSelectors(choices);
-    const form = el('form', {class: 'panel form'},
+    const form = el('form', {class: 'panel form fight-setup'},
       el('div', {class: 'form-grid'}, ...controls.map((control, side) => field(players[side], control))),
       el('button', {type: 'submit'}, '対戦を始める'));
     form.addEventListener('submit', event => {
