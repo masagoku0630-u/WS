@@ -21,20 +21,16 @@ TcgViews.cards = async main => {
   const [product, ...additional] = filters;
   product.control.value = query.get('product') || '';
   const sorted = [...cards].sort((a, b) => a.id.localeCompare(b.id, 'ja', {numeric: true}));
-  let visible = 40;
-  const more = button('さらに表示', () => { visible += 40; render(); });
   function render() {
     const filtered = sorted.filter(card => matches(keyword.value.trim(), card.id, card.name,
       card.furigana, card.effect, ...Object.values(card.fields || {})) &&
       filters.every(({valueOf, control}) => !control.value || valueOf(card) === control.value));
     count.textContent = !cards.length ? 'カードはまだ登録されていません。' :
       filtered.length ? `${filtered.length}件` : '条件に一致するカードはありません。';
-    grid.replaceChildren(...filtered.slice(0, visible).map(card => cardTile(card, cards)));
-    more.hidden = filtered.length <= visible;
+    CardCatalog.renderCardList(grid, filtered, card => cardTile(card, cards), 40);
   }
-  function resetPage() { visible = 40; render(); }
-  keyword.addEventListener('input', resetPage);
-  for (const {control} of filters) control.addEventListener('change', resetPage);
+  keyword.addEventListener('input', render);
+  for (const {control} of filters) control.addEventListener('change', render);
   const search = el('form', {class: 'panel search-area', 'aria-label': 'カード検索条件'},
     el('div', {class: 'form-grid'}, field(product.label, product.control), field('キーワード検索', keyword),
       ...additional.map(({label, control}) => field(label, control))),
@@ -42,9 +38,9 @@ TcgViews.cards = async main => {
       button('リセット', () => {
         keyword.value = '';
         for (const {control} of filters) control.value = '';
-        resetPage();
+        render();
       })));
-  search.addEventListener('submit', event => { event.preventDefault(); resetPage(); });
-  main.replaceChildren(search, count, grid, more);
+  search.addEventListener('submit', event => { event.preventDefault(); render(); });
+  main.replaceChildren(search, count, grid);
   render();
 };

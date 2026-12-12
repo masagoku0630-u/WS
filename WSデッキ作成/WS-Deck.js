@@ -140,8 +140,6 @@
     const form = el('form', {class: 'form panel'});
     const complete = el('button', {type: 'submit', value: 'complete'}, '保存する');
     const draft = el('button', {type: 'submit', value: 'draft'}, '下書き保存');
-    let visible = 30;
-    const more = button('さらに表示', () => { visible += 30; renderCandidates(); });
 
     function change(cardId, zoneId, delta) {
       const row = rows.find(item => item.cardId === cardId && item.zone === zoneId);
@@ -167,9 +165,8 @@
     function renderCandidates() {
       const filtered = catalog.filter(card => matches(keyword.value.trim(), card.id, card.name, card.furigana, card.effect));
       count.textContent = catalog.length ? `${filtered.length}件` : 'カードを登録すると候補に表示されます。';
-      candidates.replaceChildren(...filtered.slice(0, visible).map(card =>
-        el('article', {class: 'deck-candidate'}, cardTile(card, catalog), counter(card.id, zone.value, true))));
-      more.hidden = filtered.length <= visible;
+      CardCatalog.renderCardList(candidates, filtered, card =>
+        el('article', {class: 'deck-candidate'}, cardTile(card, catalog), counter(card.id, zone.value, true)), 30);
     }
 
     function renderSummary() {
@@ -252,7 +249,7 @@
         form.inert = false;
       }
     });
-    keyword.addEventListener('input', () => { visible = 30; renderCandidates(); });
+    keyword.addEventListener('input', renderCandidates);
     zone.addEventListener('change', renderCandidates);
     art.addEventListener('change', () => { removeImage.checked = false; });
     removeImage.addEventListener('change', () => { if (removeImage.checked) art.value = ''; });
@@ -268,7 +265,7 @@
         summary.scrollIntoView({block: 'start'});
         summary.querySelector('h2').focus({preventScroll: true});
       })), count,
-    candidates, more, summary,
+    candidates, summary,
     el('div', {class: 'toolbar'}, complete, recipeMode || purpose ? null : draft));
     async function editorLinks() {
       const records = (await TcgData.load(kind)).filter(row => recipeMode || row.purpose === purpose);

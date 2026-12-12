@@ -63,9 +63,10 @@ const TcgData = (() => {
     return data.records;
   }
 
-  async function load(kind) {
+  async function load(kind, {fresh = /Editor$/.test(document.body.dataset.page || '') && kind !== 'cards'} = {}) {
     const getLocal = BrowserData.request(database(kind), 'records', store => store.getAll(), {keyPath: 'id'});
-    const getPublished = fetch(paths[kind], {cache: 'no-cache'}).then(response => {
+    const source = fresh ? fetch(paths[kind], {cache: 'no-cache'}) : BrowserData.cachedFetch(paths[kind]);
+    const getPublished = source.then(response => {
       if (!response.ok) throw Error(`${labels[kind]}の公開JSONを読み込めませんでした。`);
       return response.json();
     }).catch(error => {
@@ -95,7 +96,7 @@ const TcgData = (() => {
   async function importFile(kind, file) {
     const incoming = unpack(kind, JSON.parse(await file.text()));
     if (!incoming.length) return 0;
-    const published = new Map((await load(kind)).map(row => [row.id, row]));
+    const published = new Map((await load(kind, {fresh: true})).map(row => [row.id, row]));
     return BrowserData.request(database(kind), 'records', store => {
       // 同じトランザクション内で直前のローカル保存も確認する。
       const current = store.getAll();
@@ -117,7 +118,7 @@ const TcgData = (() => {
   }
 
   async function download(kind) {
-    const records = await load(kind);
+    const records = await load(kind, {fresh: true});
     const blob = new Blob([JSON.stringify({game: id, kind, records}, null, 2) + '\n'],
       {type: 'application/json'});
     const url = URL.createObjectURL(blob);

@@ -2,7 +2,7 @@ const TcgViews = {};
 const TcgUI = (() => {
   const id = game.id;
   const paths = {
-    home: `${id}-top.html`,
+    home: 'index.html',
     rules: `${id}-rule.html`,
     cards: `${id}カードリスト/${id}-list.html`,
     products: `${id}商品別フォルダ/${id}-goods-top.html`,
