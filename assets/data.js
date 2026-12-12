@@ -117,17 +117,17 @@ const TcgData = (() => {
     }, {keyPath: 'id', write: true});
   }
 
-  async function download(kind) {
-    const records = await load(kind, {fresh: true});
-    const blob = new Blob([JSON.stringify({game: id, kind, records}, null, 2) + '\n'],
-      {type: 'application/json'});
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = paths[kind].split('/').pop();
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async function publish(kind) {
+    const data = await JsonPublisher.publish(paths[kind], async current => {
+      const published = unpack(kind, current);
+      const local = await BrowserData.request(database(kind), 'records', store => store.getAll(), {keyPath: 'id'});
+      const records = JsonPublisher.merge(published, local, row => row.id);
+      const next = {...current, records};
+      unpack(kind, next);
+      return next;
+    });
+    return data.records.length;
   }
 
-  return {labels, deckPurposes, load, save, importFile, download};
+  return {labels, deckPurposes, load, save, importFile, publish};
 })();

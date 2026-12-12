@@ -43,7 +43,7 @@
   TcgViews.admin = main => {
     const tools = [
       ['cardEditor', 'カード情報・画像・関連カードを登録・編集します。'],
-      ['productEditor', '新商品・表紙画像・発売日・価格を登録し、公開用JSONを書き出します。'],
+      ['productEditor', '新商品・表紙画像・発売日・価格を登録し、公開用JSONを上書きできます。'],
       ['recipeEditor', '再現デッキのカード構成や画像を登録します。'],
       ['missionEditor', '使用デッキと開始時の盤面を設定します。'],
       ['termEditor', '共通用語・カード別の説明と、練習対戦で使う処理を登録します。']
@@ -269,7 +269,7 @@
     populate();
     loadRow(rows.find(row => row.id === TcgUI.query.get('id')));
     const publication = productForm
-      ? [el('p', {}, '公開するには、保存後に商品JSONを書き出し、商品フォルダ内の同名ファイルに上書きします。')] : [];
+      ? [el('p', {}, '商品を登録したら「公開JSONに上書き保存」で商品一覧に反映できます。')] : [];
     main.replaceChildren(...publication,
       field('既存データを開く', existing), form, notice, transfer(kind, notice, async () => {
       rows = await TcgData.load(kind);

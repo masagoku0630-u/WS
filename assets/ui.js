@@ -103,14 +103,16 @@ const TcgUI = (() => {
         file.disabled = false;
       }
     });
-    const download = button('JSONを書き出す', async () => {
-      download.disabled = true;
-      try { await TcgData.download(kind); }
-      catch (error) { status.textContent = errorText(error); }
-      finally { download.disabled = false; }
+    const publish = button('公開JSONに上書き保存', async () => {
+      publish.disabled = true;
+      try {
+        const count = await TcgData.publish(kind);
+        status.textContent = '公開用JSONを上書きしました（' + count + '件）。';
+      } catch (error) { status.textContent = errorText(error); }
+      finally { publish.disabled = false; }
     });
     return el('details', {class: 'transfer'}, el('summary', {}, `${TcgData.labels[kind]}のJSON入出力`),
-      el('div', {class: 'toolbar'}, field('JSONを読み込む', file), download));
+      el('div', {class: 'toolbar'}, field('JSONを読み込む', file), publish));
   }
 
   function dialog(title, ...content) {
