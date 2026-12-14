@@ -86,7 +86,7 @@ const TcgUI = (() => {
     }
   }
 
-  function transfer(kind, status, onImport) {
+  function transfer(kind, status, onImport, {inline = false} = {}) {
     const file = el('input', {type: 'file', accept: '.json,application/json'});
     file.addEventListener('change', async () => {
       const selected = file.files[0];
@@ -111,6 +111,11 @@ const TcgUI = (() => {
       } catch (error) { status.textContent = errorText(error); }
       finally { publish.disabled = false; }
     });
+    if (inline) {
+      return el('div', {class: 'registration-transfer'}, publish,
+        el('p', {}, '保存したカードを公開用JSONに反映できます。'),
+        field('JSONを読み込む', file));
+    }
     return el('details', {class: 'transfer'}, el('summary', {}, `${TcgData.labels[kind]}のJSON入出力`),
       el('div', {class: 'toolbar'}, field('JSONを読み込む', file), publish));
   }

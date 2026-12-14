@@ -3,8 +3,111 @@
   margin-inline: auto;
 }
 
-.page-cardEditor .form {
+.page-cardEditor .register-form {
+  min-width: 0;
   padding: clamp(1rem, 5vw, 2rem);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px #0000000d;
+}
+
+.page-cardEditor .register-form .form {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.page-cardEditor .image-preview {
+  margin: .5rem 0;
+  text-align: center;
+}
+
+.page-cardEditor .image-preview img {
+  width: min(240px, 100%);
+  max-height: none;
+  height: auto;
+  margin: 1rem auto 0;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px #00000026;
+}
+
+.page-cardEditor :is(.register-button, .registration-transfer > button) {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #3182ce;
+  color: #fff;
+  font-weight: bold;
+}
+
+.page-cardEditor .registration-transfer > button {
+  margin-block: 20px 8px;
+  background: #337ab7;
+}
+
+.page-cardEditor .overwrite-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 30px;
+  padding: clamp(12px, 4vw, 20px);
+  border: 2px solid #555;
+  border-radius: 10px;
+  background: #f5f5f5;
+}
+
+.page-cardEditor .overwrite-form button { justify-self: start; }
+.page-cardEditor .registration-transfer .field { margin-top: 10px; }
+.page-cardEditor .related-registration summary { color: #193b68; }
+.page-cardEditor .related-registration button { margin-top: 8px; }
+.registration-card-picker {
+  width: min(900px, 94vw);
+  max-height: 85dvh;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+}
+.registration-card-picker::backdrop { background: #0009; }
+.registration-card-picker > input { width: 100%; }
+.registration-card-picker :is(.relation-grid, .copy-grid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 40%), 1fr));
+  gap: 8px;
+}
+.registration-card-picker .copy-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 45%), 1fr));
+  gap: 16px;
+}
+.registration-card-picker :is(.relation-grid, .copy-grid) button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  background: #fff;
+  color: #162541;
+  padding: 4px;
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.registration-card-picker .relation-grid button { border: 2px solid transparent; }
+.registration-card-picker .relation-grid button[aria-pressed=true] {
+  border-color: #205da3;
+  background: #deedff;
+}
+.registration-card-picker :is(.relation-grid, .copy-grid) img {
+  display: block;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+}
+.page-cardEditor .status { margin-top: 12px; }
+.page-cardEditor .status[role=status]:empty { display: none; }
+
+.registration-page .page-cardEditor .register-form .form-grid .registration-manual-input {
+  padding: 10px;
 }
 
 .page-cardEditor .form-grid {

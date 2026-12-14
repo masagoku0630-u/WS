@@ -9,6 +9,7 @@ const game = {
     {id: 'trigger', label: 'トリガーの有無', choices: [['あり', 'あり'], ['なし', 'なし']]},
     {id: 'power', label: 'パワー'},
     {id: 'side', label: 'サイド'},
+    {id: 'neoStandard', label: 'ネオスタンダード区分'},
     {id: 'color', label: '色'},
     {id: 'cost', label: 'コスト'},
     {id: 'soul', label: 'ソウル'},
